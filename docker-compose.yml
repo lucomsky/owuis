@@ -1,0 +1,154 @@
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-pgvector/pgvector:pg16}
+    container_name: owuis-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-openwebui}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-openwebui}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+      - ./config/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-openwebui} -d ${POSTGRES_DB:-openwebui}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - owuis
+
+  ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    container_name: owuis-ollama
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ./data/ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+    networks:
+      - owuis
+
+  litellm:
+    image: ${LITELLM_IMAGE:-ghcr.io/berriai/litellm:main-stable}
+    container_name: owuis-litellm
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${LITELLM_PORT:-4000}:4000"
+    volumes:
+      - ./config/litellm/config.yaml:/app/config.yaml:ro
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      OLLAMA_API_BASE: http://ollama:11434
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--host", "0.0.0.0"]
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')\""]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks:
+      - owuis
+
+  stt:
+    image: ${STT_IMAGE:-ghcr.io/speaches-ai/speaches:latest-cpu}
+    container_name: owuis-stt
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${STT_PORT:-8000}:8000"
+    volumes:
+      - ./data/stt:/home/ubuntu/.cache/huggingface/hub
+    environment:
+      WHISPER__COMPUTE_TYPE: ${STT_COMPUTE_TYPE:-int8}
+      OMP_NUM_THREADS: ${STT_OMP_THREADS:-4}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    networks:
+      - owuis
+
+  open-terminal:
+    build: ./docker/open-terminal
+    image: owuis-open-terminal:local
+    container_name: owuis-open-terminal
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OPEN_TERMINAL_PORT:-8090}:8000"
+    volumes:
+      - ${AGY_HOST_BIN:-${HOME}/.local/bin/agy}:/usr/local/bin/agy:ro
+      - ./data/open-terminal/gemini:/home/user/.gemini
+      - ./data/open-terminal/keyrings:/home/user/.local/share/keyrings
+      - ${OPEN_TERMINAL_WORKSPACE:-./data/open-terminal/workspace}:/home/user/workspace
+    environment:
+      OPEN_TERMINAL_API_KEY: ${OPEN_TERMINAL_API_KEY:-change-me-open-terminal-key}
+      OPEN_TERMINAL_ENABLE_AGENTS: "true"
+      OPEN_TERMINAL_AGENTS: ${OPEN_TERMINAL_AGENTS:-antigravity}
+      OPEN_TERMINAL_ANTIGRAVITY_COMMAND: /usr/local/bin/agy
+      OPEN_TERMINAL_START_DIR: /home/user/workspace
+      OPEN_TERMINAL_KEYRING_PASSWORD: ${OPEN_TERMINAL_KEYRING_PASSWORD:-owuis-keyring}
+    command: ["run", "--host", "0.0.0.0", "--port", "8000", "--cwd", "/home/user/workspace"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    networks:
+      - owuis
+
+  open-webui:
+    image: ${OPENWEBUI_IMAGE:-ghcr.io/open-webui/open-webui:main}
+    container_name: owuis-open-webui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEBUI_PORT:-3000}:8080"
+    volumes:
+      - ./data/openwebui:/app/backend/data
+    environment:
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?Set WEBUI_SECRET_KEY in .env}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-openwebui}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-openwebui}
+      VECTOR_DB: pgvector
+      PGVECTOR_DB_URL: postgresql://${POSTGRES_USER:-openwebui}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-openwebui}
+      ENABLE_OLLAMA_API: ${ENABLE_OLLAMA_API:-true}
+      OLLAMA_BASE_URL: http://ollama:11434
+      ENABLE_OPENAI_API: "true"
+      OPENAI_API_BASE_URL: http://litellm:4000/v1
+      OPENAI_API_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
+      AUDIO_STT_ENGINE: openai
+      AUDIO_STT_OPENAI_API_BASE_URL: http://stt:8000/v1
+      AUDIO_STT_OPENAI_API_KEY: not-needed
+      AUDIO_STT_MODEL: ${STT_MODEL:-Systran/faster-whisper-small}
+      TERMINAL_SERVER_CONNECTIONS: '[{"id":"open-terminal","name":"Open Terminal (agy acp)","url":"http://open-terminal:8000","key":"${OPEN_TERMINAL_API_KEY:-change-me-open-terminal-key}","auth_type":"bearer","enabled":${OPEN_TERMINAL_ENABLED:-true}}]'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+      litellm:
+        condition: service_healthy
+      stt:
+        condition: service_healthy
+      open-terminal:
+        condition: service_healthy
+    networks:
+      - owuis
+
+networks:
+  owuis:
+    driver: bridge

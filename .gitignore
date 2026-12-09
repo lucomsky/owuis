@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# OpenWebUI / owuis runtime data (backed up via Borg/Vorta, not git)
+/data/
+/backup/vorta-profile.local.json

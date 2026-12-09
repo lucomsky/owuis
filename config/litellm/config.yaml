@@ -1,0 +1,57 @@
+# Stateless LiteLLM Proxy Configuration
+#
+# How to add external API keys:
+#   1. Put the API key in .env (e.g., OPENAI_API_KEY=sk-..., ANTHROPIC_API_KEY=sk-ant-...)
+#   2. Add/uncomment a model entry below referencing "os.environ/YOUR_KEY_VAR"
+#   3. Restart LiteLLM: docker compose restart litellm
+#
+# Note: OpenWebUI connects directly to Ollama by default (ENABLE_OLLAMA_API=true).
+# If you set ENABLE_OLLAMA_API=false in .env to route Ollama through LiteLLM instead,
+# uncomment the "ollama/*" wildcard block below and set check_provider_endpoint: true.
+
+model_list: []
+  # Remove `[]` above when adding/uncommenting models below.
+  # --- OpenAI example ---
+  # - model_name: gpt-4o-mini
+  #   litellm_params:
+  #     model: openai/gpt-4o-mini
+  #     api_key: os.environ/OPENAI_API_KEY
+
+  # --- Anthropic example ---
+  # - model_name: claude-sonnet
+  #   litellm_params:
+  #     model: anthropic/claude-3-7-sonnet-latest
+  #     api_key: os.environ/ANTHROPIC_API_KEY
+
+  # --- Google Gemini example ---
+  # - model_name: gemini-flash
+  #   litellm_params:
+  #     model: gemini/gemini-2.5-flash
+  #     api_key: os.environ/GEMINI_API_KEY
+
+  # --- OpenRouter example ---
+  # - model_name: openrouter-auto
+  #   litellm_params:
+  #     model: openrouter/openrouter/auto
+  #     api_key: os.environ/OPENROUTER_API_KEY
+
+  # --- Custom OpenAI-compatible external endpoint example ---
+  # - model_name: custom-remote-model
+  #   litellm_params:
+  #     model: openai/actual-remote-model-id
+  #     api_base: https://api.example.com/v1
+  #     api_key: os.environ/CUSTOM_API_KEY
+
+  # --- Optional: route all local Ollama models via LiteLLM (set ENABLE_OLLAMA_API=false) ---
+  # - model_name: "ollama/*"
+  #   litellm_params:
+  #     model: "ollama/*"
+  #     api_base: os.environ/OLLAMA_API_BASE
+
+litellm_settings:
+  drop_params: true
+  # Set to true if using the "ollama/*" wildcard above:
+  # check_provider_endpoint: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

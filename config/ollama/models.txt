@@ -1,0 +1,6 @@
+# List one Ollama model tag per line to pull with scripts/pull-models.sh.
+# Lines starting with # are ignored.
+# Example:
+# llama3.2:3b
+# qwen2.5:3b
+# nomic-embed-text

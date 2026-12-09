@@ -1,0 +1,49 @@
+{
+    "id": 1,
+    "name": "owuis",
+    "added_at": "2026-12-07 07:54:32.000000",
+    "repo": null,
+    "ssh_key": null,
+    "compression": "zstd,3",
+    "exclude_patterns": "/home/alexey.lukomskiy/repos/lucomsky/owuis/data/postgres\n/home/alexey.lukomskiy/repos/lucomsky/owuis/data/ollama\n/home/alexey.lukomskiy/repos/lucomsky/owuis/data/stt\n/home/alexey.lukomskiy/repos/lucomsky/owuis/data/backups/pg/*.tmp",
+    "exclude_if_present": ".nobackup",
+    "schedule_mode": "fixed",
+    "schedule_interval_count": 1,
+    "schedule_interval_unit": "days",
+    "schedule_fixed_hour": 3,
+    "schedule_fixed_minute": 30,
+    "schedule_interval_hours": 24,
+    "schedule_interval_minutes": 0,
+    "schedule_make_up_missed": true,
+    "validation_on": true,
+    "validation_weeks": 3,
+    "prune_on": true,
+    "prune_hour": 24,
+    "prune_day": 7,
+    "prune_week": 4,
+    "prune_month": 6,
+    "prune_year": 2,
+    "prune_keep_within": "10H",
+    "new_archive_name": "owuis-{hostname}-{now:%Y-%m-%d-%H%M%S}",
+    "prune_prefix": "owuis-{hostname}-",
+    "pre_backup_cmd": "/home/alexey.lukomskiy/repos/lucomsky/owuis/scripts/backup-pre.sh",
+    "post_backup_cmd": "",
+    "dont_run_on_metered_networks": false,
+    "SourceFileModel": [
+        {
+            "dir": "/home/alexey.lukomskiy/repos/lucomsky/owuis",
+            "dir_size": -1,
+            "dir_files_count": -1,
+            "path_isdir": true,
+            "profile": 1,
+            "added_at": "2026-12-07 07:54:32.000000"
+        }
+    ],
+    "SchemaVersion": {
+        "id": 1,
+        "version": 20,
+        "changed_at": "2026-12-07 07:54:32.000000"
+    },
+    "WifiSettingModel": [],
+    "SettingsModel": []
+}
